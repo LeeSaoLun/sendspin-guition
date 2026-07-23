@@ -1,11 +1,11 @@
 substitutions:
-  name: xiaozhi-ball-v2
+  name: esphome-va
   friendly_name: "Xiaozhi Ball V2"
 
   startup_sound_file: "Home_Connected" # (options are: available, Home_Connected, Home_Connected_Male, Computer_Ready)
   wakeup_sound: "popup" # (options are: popup, wake_word_triggered)
 
-  imagemodel1: "Gwen_Black"
+  imagemodel1: "Shaun"
   imagemodel2: "Alfred"
 
   ## available models:
@@ -13,7 +13,7 @@ substitutions:
   # HA-character, ha-girl, Hacker, Harley, Jarvis, Luffy, Mario, Max, Prime, Robochibi, Robocop, Robot, Robotgirl, Salem, Sarah, Shaun
 
   
-  ha_weather_entity: weather.forecast_home
+  ha_weather_entity: weather.yandex_weather   #weather.forecast_home_assistant     #I.L.Y.A.
 
   media_sample_rate: "48000"
 
@@ -123,6 +123,8 @@ ota:
   - platform: esphome
 
 wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
   on_connect:
     - delay: 1s
     - if:
@@ -131,6 +133,8 @@ wifi:
         then:
           - script.execute: load_standby_background
   ap:
+    ssid: "Ball v2 Hotspot"
+    password: "RZ7D3EzJdPM6"
 
 improv_serial:
 
@@ -451,6 +455,7 @@ audio_dac:
     id: es8311_dac
     bits_per_sample: 16bit
     sample_rate: 16000
+    mic_gain: 18DB
 
 microphone:
   - platform: i2s_audio
@@ -872,7 +877,7 @@ text:
     entity_category: config
     optimistic: true
     restore_value: true
-    initial_value: "Okay Nabu"
+    initial_value: "Alexa" #"Okay Nabu"   #I.L.Y.A
     mode: text
 
   - platform: template
@@ -1007,18 +1012,18 @@ micro_wake_word:
   ring_buffer_duration: 500ms
 #  stop_after_detection: false
   models:
-    - model: okay_nabu
-      id: okay_nabu
-    - model: hey_jarvis
-      id: hey_jarvis
+    - model: https://raw.githubusercontent.com/TaterTotterson/microWakeWords/refs/heads/main/microWakeWordsV3/ah_lehks_sah.json
+      id: alexa            #I.L.Y.A
+#    - model: okay_nabu    #I.L.Y.A
+#      id: okay_nabu       #I.L.Y.A
+#    - model: hey_jarvis   #I.L.Y.A
+#      id: hey_jarvis      #I.L.Y.A
     - model: https://github.com/kahrendt/microWakeWord/releases/download/stop/stop.json
       id: stop
       internal: true
-
-#    - alexa
 #    - hey_mycroft
-#    - model: https://raw.githubusercontent.com/TaterTotterson/microWakeWords/refs/heads/main/microWakeWordsV3/hey_gwen.json
-#      id: hey_gwen
+    - model: https://raw.githubusercontent.com/TaterTotterson/microWakeWords/refs/heads/main/microWakeWordsV3/hey_gwen.json
+      id: hey_gwen
 #    - model: https://raw.githubusercontent.com/TaterTotterson/microWakeWords/refs/heads/main/microWakeWordsV3/hey_alfred.json
 #      id: hey_alfred
 
@@ -1399,9 +1404,9 @@ text_sensor:
       auto t = id(homeassistant_time).now();
       if (!t.is_valid()) return std::string("------");
       static const char* months[] = {
-        "January","February","March","April","May","June",
-        "July","August","September","October","November","December"
-      };
+        "января","февраля","марта","апреля","мая","июня",
+        "июля","августа","сентября","октября","ноября","декабря"
+      };                                                                                        #I.L.Y.A.
       const char* mon = (t.month >= 1 && t.month <= 12) ? months[t.month - 1] : "???";
       char buf[32];
       snprintf(buf, sizeof(buf), "%d %s", t.day_of_month, mon);
@@ -1457,10 +1462,10 @@ text_sensor:
       }
       char buf[160];
       snprintf(buf, sizeof(buf),
-               "Temp: %.1f%s  -  Feels like: %.1f%s  -  Wind speed: %.1f %s",
+               "Темп: %.1f%s  -  ощущается как: %.1f%s  -  ветер: %.1f %s",
                temp_c, tunit.c_str(),
                feels_c, tunit.c_str(),
-               wind_ms, wunit.c_str());
+               wind_ms, wunit.c_str());                                                         #I.L.Y.A.
       return std::string(buf);
     on_value:
       - lambda: |-
@@ -1507,12 +1512,13 @@ font:
 
   - file:
       type: gfonts
-      family: Figtree
+      family: Noto Sans   #Figtree  #I.L.Y.A.
       weight: 300
     id: font_date
     size: 19
     glyphsets:
       - GF_Latin_Core
+      - GF_Cyrillic_Core
 
   - file:
       type: gfonts
