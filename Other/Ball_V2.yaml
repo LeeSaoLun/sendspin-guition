@@ -1406,7 +1406,7 @@ text_sensor:
       static const char* months[] = {
         "января","февраля","марта","апреля","мая","июня",
         "июля","августа","сентября","октября","ноября","декабря"
-      };                                                                                        #I.L.Y.A.
+      };
       const char* mon = (t.month >= 1 && t.month <= 12) ? months[t.month - 1] : "???";
       char buf[32];
       snprintf(buf, sizeof(buf), "%d %s", t.day_of_month, mon);
@@ -1465,7 +1465,7 @@ text_sensor:
                "Темп: %.1f%s  -  ощущается как: %.1f%s  -  ветер: %.1f %s",
                temp_c, tunit.c_str(),
                feels_c, tunit.c_str(),
-               wind_ms, wunit.c_str());                                                         #I.L.Y.A.
+               wind_ms, wunit.c_str());
       return std::string(buf);
     on_value:
       - lambda: |-
