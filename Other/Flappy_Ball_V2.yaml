@@ -1,14 +1,14 @@
 substitutions:
-  name: xiaozhi-ball-v2
+  name: esphome-va
   friendly_name: "Xiaozhi Ball V2"
 
-  radar_lat: "55.6761"   # Center latitude  (set to your location)
-  radar_lon: "12.5862"   # Center longitude (set to your location)
+  radar_lat: "55.824171"   # Center latitude  (set to your location)
+  radar_lon: "37.968137"   # Center longitude (set to your location)
 
   startup_sound_file: "Home_Connected" # (options are: available, Home_Connected, Home_Connected_Male, Computer_Ready)
   wakeup_sound: "popup" # (options are: popup, wake_word_triggered)
 
-  imagemodel1: "Gwen_Black"
+  imagemodel1: "Shaun"
   imagemodel2: "Alfred"
 
   ## available models:
@@ -16,7 +16,7 @@ substitutions:
   # HA-character, ha-girl, Hacker, Harley, Jarvis, Luffy, Mario, Max, Prime, Robochibi, Robocop, Robot, Robotgirl, Salem, Sarah, Shaun
 
   
-  ha_weather_entity: weather.forecast_home
+  ha_weather_entity: weather.yandex_weather   #weather.forecast_home_assistant     #I.L.Y.A.
 
   media_sample_rate: "48000"
 
@@ -62,7 +62,7 @@ plane_radar:
   latitude: ${radar_lat}
   longitude: ${radar_lon}
   update_interval: 15s
-  initial_range_km: 50
+  initial_range_km: 20
   on_aircraft_update:
     - lambda: |-
         id(radar_aircraft_sensor).publish_state(count);
@@ -157,6 +157,8 @@ ota:
   - platform: esphome
 
 wifi:
+  ssid: !secret wifi_ssid
+  password: !secret wifi_password
   on_connect:
     - delay: 1s
     - if:
@@ -165,6 +167,8 @@ wifi:
         then:
           - script.execute: load_standby_background
   ap:
+    ssid: "Ball v2 Hotspot"
+    password: "RZ7D3EzJdPM6"
 
 improv_serial:
 
@@ -395,6 +399,8 @@ image:
     type: RGB565
     dither: NONE
 
+### wallpaper
+
   - platform: online_image
     id: standby_background_image
     url: https://raw.githubusercontent.com/RealDeco/xiaozhi-esphome/main/images/Other/360x360/clock.png
@@ -487,6 +493,7 @@ audio_dac:
     id: es8311_dac
     bits_per_sample: 16bit
     sample_rate: 16000
+    mic_gain: 18DB
 
 microphone:
   - platform: i2s_audio
@@ -664,6 +671,9 @@ binary_sensor:
           - ON for at most 400ms
           - OFF for at least 50ms
         then:
+          - light.turn_on:
+              id: Sled
+              brightness: !lambda 'return id(preferred_screen_brightness);'
           - lambda: id(flappy_game)->stop_game();
           - plane_radar.toggle:
               id: radar
@@ -679,6 +689,11 @@ binary_sensor:
               id: radar
           - flappy_bird.toggle:
               id: flappy_game
+    on_click:
+      - then:
+          - light.turn_on:
+              id: Sled
+              brightness: !lambda 'return id(preferred_screen_brightness);'
 
 switch:
   - platform: gpio
@@ -954,7 +969,7 @@ text:
     entity_category: config
     optimistic: true
     restore_value: true
-    initial_value: "Okay Nabu"
+    initial_value: "ah_lehks_sah" #"Okay Nabu"   #I.L.Y.A
     mode: text
 
   - platform: template
@@ -1089,10 +1104,12 @@ micro_wake_word:
   ring_buffer_duration: 500ms
 #  stop_after_detection: false
   models:
-    - model: okay_nabu
-      id: okay_nabu
-    - model: hey_jarvis
-      id: hey_jarvis
+    - model: https://raw.githubusercontent.com/TaterTotterson/microWakeWords/refs/heads/main/microWakeWordsV3/ah_lehks_sah.json
+      id: ah_lehks_sah     #I.L.Y.A
+#    - model: okay_nabu    #I.L.Y.A
+#      id: okay_nabu       #I.L.Y.A
+#    - model: hey_jarvis   #I.L.Y.A
+#      id: hey_jarvis      #I.L.Y.A
     - model: https://github.com/kahrendt/microWakeWord/releases/download/stop/stop.json
       id: stop
       internal: true
@@ -1477,12 +1494,16 @@ text_sensor:
     update_interval: 1s
     lambda: |-
       auto t = id(homeassistant_time).now();
-      if (!t.is_valid()) return std::string("--:--:--");
-      bool hide_colons = ((t.second % 2) == 0);
-      char buf[9];
-      if (hide_colons) snprintf(buf, sizeof(buf), "%02d %02d %02d", t.hour, t.minute, t.second);
-      else snprintf(buf, sizeof(buf), "%02d:%02d:%02d", t.hour, t.minute, t.second);
-      return std::string(buf);
+      if (!t.is_valid()) return "--:--:--";
+      
+      std::string result;
+      result.reserve(9);
+      if ((t.second % 2) == 0) {
+        result = str_sprintf("%02d %02d %02d", t.hour, t.minute, t.second);
+      } else {
+        result = str_sprintf("%02d:%02d:%02d", t.hour, t.minute, t.second);
+      }
+      return result;
     on_value:
       - if:
           condition:
@@ -1499,8 +1520,8 @@ text_sensor:
       auto t = id(homeassistant_time).now();
       if (!t.is_valid()) return std::string("------");
       static const char* months[] = {
-        "January","February","March","April","May","June",
-        "July","August","September","October","November","December"
+        "января","февраля","марта","апреля","мая","июня",
+        "июля","августа","сентября","октября","ноября","декабря"
       };
       const char* mon = (t.month >= 1 && t.month <= 12) ? months[t.month - 1] : "???";
       char buf[32];
@@ -1557,7 +1578,7 @@ text_sensor:
       }
       char buf[160];
       snprintf(buf, sizeof(buf),
-               "Temp: %.1f%s  -  Feels like: %.1f%s  -  Wind speed: %.1f %s",
+               "Темп: %.1f%s  -  ощущается как: %.1f%s  -  ветер: %.1f %s",
                temp_c, tunit.c_str(),
                feels_c, tunit.c_str(),
                wind_ms, wunit.c_str());
@@ -1607,12 +1628,13 @@ font:
 
   - file:
       type: gfonts
-      family: Figtree
+      family: Noto Sans   #Figtree  #I.L.Y.A.
       weight: 300
     id: font_date
     size: 19
     glyphsets:
       - GF_Latin_Core
+      - GF_Cyrillic_Core
 
   - file:
       type: gfonts
@@ -1724,7 +1746,8 @@ light:
 
   - platform: esp32_rmt_led_strip
     id: led
-    name: none
+    name: led
+    restore_mode: RESTORE_DEFAULT_ON
     disabled_by_default: false
     entity_category: config
     pin: GPIO48
@@ -1735,8 +1758,8 @@ light:
     effects:
       - pulse:
           name: "Slow Pulse"
-          transition_length: 250ms
-          update_interval: 250ms
+          transition_length: 500ms
+          update_interval: 2000ms
           min_brightness: 50%
           max_brightness: 100%
       - pulse:
@@ -1745,7 +1768,124 @@ light:
           update_interval: 100ms
           min_brightness: 50%
           max_brightness: 100%
-
+      - addressable_lambda:
+          name: "Idle"
+          update_interval: 50ms
+          lambda: |-
+            auto light_color = id(led).current_values;
+            Color color(light_color.get_red() * 255, light_color.get_green() * 255, light_color.get_blue() * 255);
+            
+            uint32_t now = millis();
+            float period = 5000.0f;  // полный цикл вверх-вниз за 4 секунды
+            float brightness = 0.5f + 0.5f * sinf(2.0f * M_PI * now / period);
+            
+            // Применяем яркость к цвету (масштабируем)
+            it[0] = color * (uint8_t)(brightness * 255);
+      - addressable_lambda:
+          name: "Waiting for Command"
+          update_interval: 100ms
+          lambda: |-
+            auto light_color = id(led).current_values;
+            Color color(light_color.get_red() * 255, light_color.get_green() * 255, light_color.get_blue() * 255);
+            static uint8_t index = 0;
+            if (initial_run) { index = 0; }
+            for (uint8_t i = 0; i < 13; i++) {
+              if (i == index % 13) {
+                it[i] = color;
+              } else if (i == (index + 12) % 13) {
+                it[i] = color * 192;
+              } else if (i == (index + 11) % 13) {
+                it[i] = color * 128;
+              } else if (i == (index + 6) % 13) {
+                it[i] = color;
+              } else if (i == (index + 5) % 13) {
+                it[i] = color * 192;
+              } else if (i == (index + 4) % 13) {
+                it[i] = color * 128;
+              } else {
+                it[i] = Color::BLACK;
+              }
+            }
+            index = (index + 1) % 13;
+      - addressable_lambda:
+          name: "Listening For Command"
+          update_interval: 50ms
+          lambda: |-
+            auto light_color = id(led).current_values;
+            Color color(light_color.get_red() * 255, light_color.get_green() * 255, light_color.get_blue() * 255);
+            static uint8_t index = 0;
+            if (initial_run) { index = 0; }
+            for (uint8_t i = 0; i < 13; i++) {
+              if (i == index % 13) {
+                it[i] = color;
+              } else if (i == (index + 12) % 13) {
+                it[i] = color * 192;
+              } else if (i == (index + 11) % 13) {
+                it[i] = color * 128;
+              } else if (i == (index + 6) % 13) {
+                it[i] = color;
+              } else if (i == (index + 5) % 13) {
+                it[i] = color * 192;
+              } else if (i == (index + 4) % 13) {
+                it[i] = color * 128;
+              } else {
+                it[i] = Color::BLACK;
+              }
+            }
+            index = (index + 1) % 13;
+      - addressable_lambda:
+          name: "Thinking"
+          update_interval: 20ms
+          lambda: |-
+            static uint8_t index = 0;
+            static uint8_t brightness_step = 0;
+            static bool brightness_decreasing = true;
+            const uint8_t brightness_step_number = 10;
+            if (initial_run) {
+              index = 0;
+              brightness_step = 0;
+              brightness_decreasing = true;
+            }
+            auto light_color = id(led).current_values;
+            Color color(light_color.get_red() * 255, light_color.get_green() * 255, light_color.get_blue() * 255);
+            const uint8_t level = 255 / brightness_step_number * (brightness_step_number - brightness_step);
+            for (uint8_t i = 0; i < 13; i++) {
+              if (i == index % 13 || i == (index + 6) % 13) {
+                it[i] = color * level;
+              } else {
+                it[i] = Color::BLACK;
+              }
+            }
+            if (brightness_decreasing) { brightness_step++; } else { brightness_step--; }
+            if (brightness_step == 0 || brightness_step == brightness_step_number) { brightness_decreasing = !brightness_decreasing; }
+            index = (index + 1) % 13;
+      - addressable_lambda:
+          name: "Replying"
+          update_interval: 50ms
+          lambda: |-
+            auto light_color = id(led).current_values;
+            Color color(light_color.get_red() * 255, light_color.get_green() * 255, light_color.get_blue() * 255);
+            static uint8_t index = 0;
+            if (initial_run) { index = 0; }
+            index = (13 + index - 1) % 13;
+            for (uint8_t i = 0; i < 13; i++) {
+              if (i == index % 13) {
+                it[i] = color;
+              } else if (i == (index + 1) % 13) {
+                it[i] = color * 192;
+              } else if (i == (index + 2) % 13) {
+                it[i] = color * 128;
+              } else if (i == (index + 6) % 13) {
+                it[i] = color;
+              } else if (i == (index + 7) % 13) {
+                it[i] = color * 192;
+              } else if (i == (index + 8) % 13) {
+                it[i] = color * 128;
+              } else {
+                it[i] = Color::BLACK;
+              }
+            }
+    
   - platform: rgb
     id: accent_color_picker
     name: Accent color
@@ -1758,6 +1898,46 @@ light:
     default_transition_length: 0s
 
 script:
+  - id: debug_log_state
+    then:
+      - lambda: |-
+          // Состояние светодиода (кольцо)
+          bool led_on = id(led).remote_values.is_on();
+          float led_brightness = id(led).remote_values.get_brightness();
+          float led_red = id(led).remote_values.get_red();
+          float led_green = id(led).remote_values.get_green();
+          float led_blue = id(led).remote_values.get_blue();
+          //const char* led_effect = id(led).remote_values.get_effect_name().c_str();
+
+          // Состояние подсветки экрана
+          bool sled_on = id(Sled).remote_values.is_on();
+          float sled_brightness = id(Sled).remote_values.get_brightness();
+
+          // Фаза голосового помощника
+          int current_va_phase = id(va_phase);
+          const char* phase_str = "idle";
+          switch (current_va_phase) {
+            case ${va_phase_waiting_for_command}: phase_str = "waiting_for_command"; break;
+            case ${va_phase_listening}: phase_str = "listening"; break;
+            case ${va_phase_thinking}: phase_str = "thinking"; break;
+            case ${va_phase_replying}: phase_str = "replying"; break;
+            case ${va_phase_error}: phase_str = "error"; break;
+            case ${va_phase_timer_ringing}: phase_str = "timer_ringing"; break;
+          }
+
+          // Дополнительно – фаза UI
+          const char* ui_phase_str = "standby";
+          switch (id(ui_phase)) {
+            case ${ui_phase_player_controls}: ui_phase_str = "player_controls"; break;
+            case ${ui_phase_now_playing}: ui_phase_str = "now_playing"; break;
+            case ${ui_phase_playlist_menu}: ui_phase_str = "playlist_menu"; break;
+          }
+
+          ESP_LOGW("debug", "led: on=%d, bri=%.2f, rgb=(%.2f,%.2f,%.2f)", 
+                   led_on, led_brightness, led_red, led_green, led_blue);
+          ESP_LOGW("debug", "Sled: on=%d, bri=%.2f", sled_on, sled_brightness);
+          ESP_LOGW("debug", "va_phase=%s, ui_phase=%s", phase_str, ui_phase_str);
+
   - id: refresh_battery_display
     then:
       - lambda: |-
@@ -1828,8 +2008,142 @@ script:
   - id: led_ring_apply_state
     mode: restart
     then:
-      - lambda: |-
-          return;
+      - script.execute: debug_log_state
+      - delay: 100ms
+      - if:
+          condition:
+            - light.is_off: led
+          then:
+            - light.turn_off: led
+          else:
+            - if:
+                condition:
+                  and:
+                    - light.is_off: Sled
+                    - lambda: |-
+                        return id(va_phase) == ${va_phase_idle};
+                then:
+                  - light.turn_on:
+                      id: led
+                      brightness: 100%
+                      red: 0%
+                      green: 0%
+                      blue: 100%
+                      effect: Slow Pulse
+            - if:
+                condition:
+                  lambda: |-
+                    return id(va_phase) == ${va_phase_timer_ringing};
+                then:
+                  - light.turn_on:
+                      id: led
+                      brightness: 75%
+                      red: 100%
+                      green: 35%
+                      blue: 0%
+                      effect: none
+                else:
+                  - if:
+                      condition:
+                        lambda: |-
+                          return id(va_phase) == ${va_phase_waiting_for_command};
+                      then:
+                        - light.turn_on:
+                            id: led
+                            brightness: 75%
+                            red: 0%
+                            green: 40%
+                            blue: 100%
+                            effect: Waiting for Command
+                      else:
+                        - if:
+                            condition:
+                              lambda: |-
+                                return id(va_phase) == ${va_phase_listening};
+                            then:
+                              - light.turn_on:
+                                  id: led
+                                  brightness: 90%
+                                  red: 0%
+                                  green: 75%
+                                  blue: 100%
+                                  effect: Listening For Command
+                            else:
+                              - if:
+                                  condition:
+                                    lambda: |-
+                                      return id(va_phase) == ${va_phase_thinking};
+                                  then:
+                                    - light.turn_on:
+                                        id: led
+                                        brightness: 80%
+                                        red: 100%
+                                        green: 100%
+                                        blue: 0%
+                                        effect: Thinking
+                                  else:
+                                    - if:
+                                        condition:
+                                          lambda: |-
+                                            return id(va_phase) == ${va_phase_replying};
+                                        then:
+                                          - light.turn_on:
+                                              id: led
+                                              brightness: 80%
+                                              red: 0%
+                                              green: 100%
+                                              blue: 100%
+                                              effect: Replying
+                                        else:
+                                          - if:
+                                              condition:
+                                                lambda: |-
+                                                  return id(va_phase) == ${va_phase_error};
+                                              then:
+                                                - light.turn_on:
+                                                    id: led
+                                                    brightness: 80%
+                                                    red: 100%
+                                                    green: 0%
+                                                    blue: 0%
+                                                    effect: none
+                                              else:
+                                                - if:
+                                                    condition:
+                                                        - lambda: |-
+                                                            return id(va_phase) == ${va_phase_idle};
+                                                    then:
+                                                      - if: 
+                                                          condition:
+                                                            - light.is_on: Sled
+                                                          then:
+                                                            - light.turn_on:
+                                                                id: led
+                                                                brightness: 0%
+                                                                red: 0%
+                                                                green: 0%
+                                                                blue: 100%
+                                                                effect: none
+                                                          else:
+                                                            - light.turn_on:
+                                                                id: led
+                                                                brightness: 100%
+                                                                red: 0%
+                                                                green: 0%
+                                                                blue: 100%
+                                                                effect: "Idle"
+                                                    else:
+                                                      - if:
+                                                          condition:
+                                                            media_player.is_playing: external_media_player
+                                                          then:
+                                                            - light.turn_on:
+                                                                id: led
+                                                                brightness: 45%
+                                                                red: 0%
+                                                                green: 100%
+                                                                blue: 0%
+                                                                effect: none
 
   - id: finish_va_reply
     mode: restart
@@ -2332,6 +2646,9 @@ script:
               - lambda: 'return !id(timer_is_active);'
           then:
             - light.turn_off: Sled
+      - delay: !lambda |-
+          return (uint32_t) (id(standby_screen_timeout_seconds).state * 1000.0f / 3.0f);
+      - script.execute: led_ring_apply_state
 
   - id: now_playing_swipe_left
     then:
