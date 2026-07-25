@@ -2,8 +2,8 @@ substitutions:
   name: esphome-va
   friendly_name: "Xiaozhi Ball V2"
 
-  radar_lat: "55.824171"   # Center latitude  (set to your location)
-  radar_lon: "37.968137"   # Center longitude (set to your location)
+  radar_lat: "55.8"   # Center latitude  (set to your location)
+  radar_lon: "37.9"   # Center longitude (set to your location)
 
   startup_sound_file: "Home_Connected" # (options are: available, Home_Connected, Home_Connected_Male, Computer_Ready)
   wakeup_sound: "popup" # (options are: popup, wake_word_triggered)
