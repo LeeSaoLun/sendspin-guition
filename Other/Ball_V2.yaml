@@ -1,14 +1,11 @@
 substitutions:
-  name: esphome-va
+  name: esphome-va            #I.L.Y.A.
   friendly_name: "Xiaozhi Ball V2"
-
-  radar_lat: "55.823240"   # Center latitude  (set to your location)
-  radar_lon: "37.963296"   # Center longitude (set to your location)
 
   startup_sound_file: "Home_Connected" # (options are: available, Home_Connected, Home_Connected_Male, Computer_Ready)
   wakeup_sound: "popup" # (options are: popup, wake_word_triggered)
 
-  imagemodel1: "Shaun"
+  imagemodel1: "Shaun"           #I.L.Y.A.
   imagemodel2: "Alfred"
 
   ## available models:
@@ -76,7 +73,6 @@ substitutions:
   ui_phase_playlist_menu: "3"
   ui_phase_pulldown: "4"
   ui_phase_pullup: "5"
-  ui_phase_game: "6"
   va_phase_idle: "0"
   va_phase_waiting_for_command: "1"
   va_phase_listening: "2"
@@ -113,37 +109,7 @@ packages:
 
 #packages: # local
 #  extcomp: !include localtest/HW/sendspin-external_components_2026.10.0.yaml
-
-external_components:
-  - source: github://RealDeco/sendspin-guition@main
-    components: [plane_radar, flappy_bird]
-    refresh: 0d
-
-plane_radar:
-  id: radar
-  latitude: ${radar_lat}
-  longitude: ${radar_lon}
-  width: ${screenwidth}
-  height: ${screenheight}
-  update_interval: 15s
-  initial_range_km: 50
-  on_aircraft_update:
-    - lambda: |-
-        id(radar_aircraft_sensor).publish_state(count);
-
-flappy_bird:
-  id: flappy_game
-  gravity: 1.0
-  flap_strength: -9.5
-  pipe_speed: 6.0
-  gap_size: 72
-  on_game_over:
-    - lambda: |-
-        if (score > (int)id(flappy_high_score)) {
-          id(flappy_high_score) = score;
-          id(flappy_hs_sensor).publish_state(score);
-        }
-
+  
 esp32:
   variant: esp32s3
   flash_size: 16MB
@@ -195,11 +161,6 @@ esphome:
             if (opt == "Cyberclock") return ${clock_style_cyber};
             if (opt == "Clawdmeter") return ${clock_style_clawd};
             return ${clock_style_digital};
-      - component.update: flappy_hs_sensor
-      - lambda: id(flappy_game)->set_high_score(id(flappy_high_score));
-      - lambda: |-
-          id(radar)->set_latitude(id(radar_center_lat).state);
-          id(radar)->set_longitude(id(radar_center_lon).state);
       - lambda: 'id(timer_seconds_remaining).publish_state(0);'
 
 logger:
@@ -295,10 +256,6 @@ interval:
       - script.execute: mario_clock_tick
 
 globals:
-  - id: flappy_high_score
-    type: int
-    restore_value: true
-    initial_value: '0'
   - id: clawd_icon_built
     type: bool
     restore_value: no
@@ -768,7 +725,7 @@ image:
 
   - platform: sendspin
     id: album_slot
-    format: JPEG
+    format: jpeg
     type: RGB565
     resize: ${imagewidth}x${imageheight}
     display_offset: 1s
@@ -910,6 +867,7 @@ audio_dac:
     id: es8311_dac
     bits_per_sample: 16bit
     sample_rate: 16000
+    mic_gain: 18DB			#I.L.Y.A
 
 microphone:
   - platform: i2s_audio
@@ -917,7 +875,7 @@ microphone:
     i2s_audio_id: i2s_audio_bus
     i2s_din_pin: GPIO10
     adc_type: external
-    channel: left
+    channel: stereo        #left I.L.Y.A
     pdm: false
     sample_rate: ${media_sample_rate}
     bits_per_sample: 16bit
@@ -943,6 +901,7 @@ speaker:
   - platform: mixer
     id: mixing_speaker
     output_speaker: i2s_speaker
+#    num_channels: 2			#I.L.Y.A
     task_stack_in_psram: true
     source_speakers:
       - id: announcement_mixing_input
@@ -1104,49 +1063,32 @@ binary_sensor:
       mode: INPUT_PULLUP
       inverted: true
     name: "Button"
-    on_multi_click:
-      - timing:
-          - ON for at most 400ms
-          - OFF for at most 350ms
-          - ON for at most 400ms
-          - OFF for at least 50ms
-        then:
-          - light.turn_on:
-              id: Sled
-              brightness: !lambda 'return id(preferred_screen_brightness);'
-          - lambda: id(flappy_game)->stop_game();
-          - plane_radar.toggle:
-              id: radar
-          - lambda: |-
-              id(ui_phase) = (id(flappy_game)->is_active() || id(radar)->is_active())
-                ? ${ui_phase_game} : ${ui_phase_standby};
-      - timing:
-          - ON for at most 600ms
-          - OFF for at least 50ms
-        then:
-          - sendspin.switch:
-      - timing:
-          - ON for at least 1500ms
-        then:
-          - plane_radar.stop:
-              id: radar
-          - flappy_bird.toggle:
-              id: flappy_game
-          - lambda: |-
-              id(ui_phase) = (id(flappy_game)->is_active() || id(radar)->is_active())
-                ? ${ui_phase_game} : ${ui_phase_standby};
-    on_click:
-      - then:
-          - light.turn_on:
-              id: Sled
-              brightness: !lambda 'return id(preferred_screen_brightness);'
-          - script.execute:
-              id: set_ui_phase
-              phase: ${ui_phase_standby}
-          - script.execute:
-              id: set_va_phase
-              phase: ${va_phase_idle}
+    on_press:
+      - sendspin.switch:
 
+    on_click:
+      - if:
+          condition:
+            switch.is_on: timer_ringing
+          then:
+            - switch.turn_off: timer_ringing
+          else:
+            - if:
+                condition:
+                  lambda: 'return id(timer_is_active);'
+                then:
+                  - script.execute: cancel_active_timer
+                else:
+                  - light.turn_on:
+                      id: Sled
+                      brightness: !lambda 'return id(preferred_screen_brightness);'
+                  - script.execute:
+                      id: set_ui_phase
+                      phase: ${ui_phase_standby}
+                  - script.execute:
+                      id: set_va_phase
+                      phase: ${va_phase_idle}
+                    
   - platform: homeassistant
     id: room1_presence
     entity_id: ${sensor1_entity}
@@ -1324,6 +1266,7 @@ switch:
     restore_mode: ALWAYS_OFF
     on_turn_off:
       - micro_wake_word.disable_model: stop
+      - micro_wake_word.enable_model: ah_lehks_sah
       - script.execute:
           id: set_va_phase
           phase: ${va_phase_idle}
@@ -1339,6 +1282,7 @@ switch:
       - script.execute: led_ring_apply_state
     on_turn_on:
       - micro_wake_word.enable_model: stop
+      - micro_wake_word.disable_model: ah_lehks_sah        
       - script.execute:
           id: set_va_phase
           phase: ${va_phase_timer_ringing}
@@ -1470,32 +1414,6 @@ switch:
       - component.update: weather_line
 
 number:
-  - platform: template
-    id: radar_center_lat
-    name: "Radar Center Latitude"
-    icon: "mdi:latitude"
-    entity_category: config
-    min_value: -90
-    max_value: 90
-    step: 0.0001
-    initial_value: ${radar_lat}
-    restore_value: true
-    set_action:
-      - lambda: id(radar)->set_latitude(x);
-
-  - platform: template
-    id: radar_center_lon
-    name: "Radar Center Longitude"
-    icon: "mdi:longitude"
-    entity_category: config
-    min_value: -180
-    max_value: 180
-    step: 0.0001
-    initial_value: ${radar_lon}
-    restore_value: true
-    set_action:
-      - lambda: id(radar)->set_longitude(x);
-
   - platform: template
     id: menu_timeout_seconds
     name: Menu timeout
@@ -1734,7 +1652,7 @@ text:
     entity_category: config
     optimistic: true
     restore_value: true
-    initial_value: "ah_lehks_sah"
+    initial_value: "ah_lehks_sah" #"Okay Nabu"   #I.L.Y.A
     mode: text
 
   - platform: template
@@ -1990,7 +1908,9 @@ micro_wake_word:
   models:
     - model: "https://raw.githubusercontent.com/TaterTotterson/microWakeWords/refs/heads/main/microWakeWordsV3/ah_lehks_sah.json"
       id: ah_lehks_sah
-      probability_cutoff: "0.2"   #I.L.Y.A
+#      probability_cutoff: "0.2"   #I.L.Y.A
+      probability_cutoff: 0.75
+      sliding_window_size: 5
 #    - model: okay_nabu    #I.L.Y.A
 #      id: okay_nabu       #I.L.Y.A
 #    - model: hey_jarvis   #I.L.Y.A
@@ -2174,24 +2094,6 @@ voice_assistant:
 debug:
 
 sensor:
-  - platform: template
-    id: flappy_hs_sensor
-    name: "Flappy Ball High Score"
-    accuracy_decimals: 0
-    icon: mdi:bird
-    entity_category: diagnostic
-    lambda: return (float) id(flappy_high_score);
-    update_interval: never
-
-  - platform: template
-    id: radar_aircraft_sensor
-    name: "Radar Aircraft Count"
-    accuracy_decimals: 0
-    icon: mdi:airplane
-    entity_category: diagnostic
-    lambda: return 0.0f;
-    update_interval: never
-
   - platform: homeassistant
     id: claude_session_usage
     entity_id: ${claude_session_usage_entity}
@@ -2369,11 +2271,7 @@ text_sensor:
     on_value:
       lambda: |-
         if (x.length() > 255) {
-          // Откат точки обрезки до границы UTF-8-символа (кириллица = 2 байта),
-          // иначе substr режет посреди символа и API-клиенты получают невалидный UTF-8
-          size_t n = 253;
-          while (n > 0 && (static_cast<unsigned char>(x[n]) & 0xC0) == 0x80) n--;
-          id(text_response).publish_state(x.substr(0, n) + "..");
+          id(text_response).publish_state(x.substr(0, 253) + "..");
         }
 
   - platform: template
@@ -2792,7 +2690,7 @@ font:
     size: 19
     glyphsets:
       - GF_Latin_Core
-      - GF_Cyrillic_Core
+      - GF_Cyrillic_Core        #I.L.Y.A.
 
   - file:
       type: gfonts
@@ -3069,12 +2967,12 @@ light:
     default_transition_length: 0s
     chipset: WS2812
     num_leds: 1
-    channel_colors: grb
+    channel_colors: GRB
     effects:
       - pulse:
           name: "Slow Pulse"
-          transition_length: 250ms
-          update_interval: 250ms
+          transition_length: 500ms
+          update_interval: 2000ms
           min_brightness: 50%
           max_brightness: 100%
       - pulse:
@@ -3089,11 +2987,11 @@ light:
           lambda: |-
             auto light_color = id(led).current_values;
             Color color(light_color.get_red() * 255, light_color.get_green() * 255, light_color.get_blue() * 255);
-
+            
             uint32_t now = millis();
             float period = 6000.0f;  // полный цикл вверх-вниз за 4 секунды
             float brightness = 0.5f + 0.5f * sinf(2.0f * M_PI * now / period);
-
+            
             // Применяем яркость к цвету (масштабируем)
             it[0] = color * (uint8_t)(brightness * 255);
       - addressable_lambda:
@@ -3200,7 +3098,7 @@ light:
                 it[i] = Color::BLACK;
               }
             }
-
+    
   - platform: rgb
     id: accent_color_picker
     name: Accent color 1
@@ -3254,6 +3152,45 @@ light:
     default_transition_length: 0s
 
 script:
+  - id: debug_log_state
+    then:
+      - lambda: |-
+          // Состояние светодиода (кольцо)
+          bool led_on = id(led).remote_values.is_on();
+          float led_brightness = id(led).remote_values.get_brightness();
+          float led_red = id(led).remote_values.get_red();
+          float led_green = id(led).remote_values.get_green();
+          float led_blue = id(led).remote_values.get_blue();
+          //const char* led_effect = id(led).remote_values.get_effect_name().c_str();
+
+          // Состояние подсветки экрана
+          bool sled_on = id(Sled).remote_values.is_on();
+          float sled_brightness = id(Sled).remote_values.get_brightness();
+
+          // Фаза голосового помощника
+          int current_va_phase = id(va_phase);
+          const char* phase_str = "idle";
+          switch (current_va_phase) {
+            case ${va_phase_waiting_for_command}: phase_str = "waiting_for_command"; break;
+            case ${va_phase_listening}: phase_str = "listening"; break;
+            case ${va_phase_thinking}: phase_str = "thinking"; break;
+            case ${va_phase_replying}: phase_str = "replying"; break;
+            case ${va_phase_error}: phase_str = "error"; break;
+            case ${va_phase_timer_ringing}: phase_str = "timer_ringing"; break;
+          }
+
+          // Дополнительно – фаза UI
+          const char* ui_phase_str = "standby";
+          switch (id(ui_phase)) {
+            case ${ui_phase_player_controls}: ui_phase_str = "player_controls"; break;
+            case ${ui_phase_now_playing}: ui_phase_str = "now_playing"; break;
+            case ${ui_phase_playlist_menu}: ui_phase_str = "playlist_menu"; break;
+          }
+
+          ESP_LOGW("debug", "led: on=%d, bri=%.2f, rgb=(%.2f,%.2f,%.2f)", 
+                   led_on, led_brightness, led_red, led_green, led_blue);
+          ESP_LOGW("debug", "Sled: on=%d, bri=%.2f", sled_on, sled_brightness);
+          ESP_LOGW("debug", "va_phase=%s, ui_phase=%s", phase_str, ui_phase_str);
   - id: show_pairing_code
     mode: restart
     parameters:
@@ -3318,6 +3255,7 @@ script:
           if (id(pairing_overlay) != nullptr) {
             lv_obj_set_hidden(id(pairing_overlay), true);
           }
+
 
   - id: refresh_battery_display
     then:
@@ -3386,56 +3324,52 @@ script:
           lv_obj_set_hidden(id(battery_bar_widget), false);
           lv_obj_move_foreground(id(battery_bar_widget));
 
-  - id: debug_log_state
-    then:
-      - lambda: |-
-          // Состояние светодиода (кольцо)
-          bool led_on = id(led).remote_values.is_on();
-          float led_brightness = id(led).remote_values.get_brightness();
-          float led_red = id(led).remote_values.get_red();
-          float led_green = id(led).remote_values.get_green();
-          float led_blue = id(led).remote_values.get_blue();
-          //const char* led_effect = id(led).remote_values.get_effect_name().c_str();
-
-          // Состояние подсветки экрана
-          bool sled_on = id(Sled).remote_values.is_on();
-          float sled_brightness = id(Sled).remote_values.get_brightness();
-
-          // Фаза голосового помощника
-          int current_va_phase = id(va_phase);
-          const char* phase_str = "idle";
-          switch (current_va_phase) {
-            case ${va_phase_waiting_for_command}: phase_str = "waiting_for_command"; break;
-            case ${va_phase_listening}: phase_str = "listening"; break;
-            case ${va_phase_thinking}: phase_str = "thinking"; break;
-            case ${va_phase_replying}: phase_str = "replying"; break;
-            case ${va_phase_error}: phase_str = "error"; break;
-            case ${va_phase_timer_ringing}: phase_str = "timer_ringing"; break;
-          }
-
-          // Дополнительно – фаза UI
-          const char* ui_phase_str = "standby";
-          switch (id(ui_phase)) {
-            case ${ui_phase_player_controls}: ui_phase_str = "player_controls"; break;
-            case ${ui_phase_now_playing}: ui_phase_str = "now_playing"; break;
-            case ${ui_phase_playlist_menu}: ui_phase_str = "playlist_menu"; break;
-          }
-
-          ESP_LOGW("debug", "led: on=%d, bri=%.2f, rgb=(%.2f,%.2f,%.2f)",
-                   led_on, led_brightness, led_red, led_green, led_blue);
-          ESP_LOGW("debug", "Sled: on=%d, bri=%.2f", sled_on, sled_brightness);
-          ESP_LOGW("debug", "va_phase=%s, ui_phase=%s", phase_str, ui_phase_str);
-
   - id: led_ring_apply_state
     mode: restart
     then:
-      # - script.execute: debug_log_state
-      - delay: 100ms
+      - lambda: |-
+          return;
+
+  - id: finish_va_reply
+    mode: restart
+    then:
+      - delay: 1500ms
       - if:
           condition:
-            - light.is_off: led
+            lambda: 'return id(va_phase) == ${va_phase_replying} || id(va_phase) == ${va_phase_thinking};'
           then:
-            - light.turn_off: led
+            - if:
+                condition:
+                  lambda: return id(manual_va_active);
+                then:
+                  - lambda: id(manual_va_active) = false;
+                  - lambda: |-
+                      if (id(ui_phase) == ${ui_phase_pullup} || id(ui_phase) == ${ui_phase_pulldown}) {
+                        id(ui_phase) = ${ui_phase_standby};
+                      }
+                  - script.execute:
+                      id: set_va_phase
+                      phase: ${va_phase_idle}
+                  - if:
+                      condition:
+                        lambda: return id(manual_va_resume_media);
+                      then:
+                        - lambda: id(manual_va_resume_media) = false;
+                        - media_player.toggle: sendspin_group_media_player
+                else:
+                  - lambda: |-
+                      if (id(ui_phase) == ${ui_phase_pullup} || id(ui_phase) == ${ui_phase_pulldown}) {
+                        id(ui_phase) = ${ui_phase_standby};
+                      }
+                  - script.execute:
+                      id: set_va_phase
+                      phase: ${va_phase_idle}
+            - if:
+                condition:
+                  lambda: return id(wake_word_engine_location).current_option() == "On device";
+                then:
+                  - lambda: id(va).set_use_wake_word(false);
+                  - script.execute: start_wake_word
           else:
             - if:
                 condition:
@@ -3565,50 +3499,6 @@ script:
                                                                 green: 100%
                                                                 blue: 0%
                                                                 effect: none
-
-  - id: finish_va_reply
-    mode: restart
-    then:
-      - delay: 1500ms
-      - if:
-          condition:
-            lambda: 'return id(va_phase) == ${va_phase_replying} || id(va_phase) == ${va_phase_thinking};'
-          then:
-            - if:
-                condition:
-                  lambda: return id(manual_va_active);
-                then:
-                  - lambda: id(manual_va_active) = false;
-                  - lambda: |-
-                      if (id(ui_phase) == ${ui_phase_pullup} || id(ui_phase) == ${ui_phase_pulldown}) {
-                        id(ui_phase) = ${ui_phase_standby};
-                      }
-                  - script.execute:
-                      id: set_va_phase
-                      phase: ${va_phase_idle}
-                  - if:
-                      condition:
-                        lambda: return id(manual_va_resume_media);
-                      then:
-                        - lambda: id(manual_va_resume_media) = false;
-                        - media_player.toggle: sendspin_group_media_player
-                else:
-                  - lambda: |-
-                      if (id(ui_phase) == ${ui_phase_pullup} || id(ui_phase) == ${ui_phase_pulldown}) {
-                        id(ui_phase) = ${ui_phase_standby};
-                      }
-                  - script.execute:
-                      id: set_va_phase
-                      phase: ${va_phase_idle}
-            - if:
-                condition:
-                  lambda: return id(wake_word_engine_location).current_option() == "On device";
-                then:
-                  - lambda: id(va).set_use_wake_word(false);
-                  - script.execute: start_wake_word
-          else:
-            - lambda: |-
-                ESP_LOGW("va", "finish_va_reply: conversation continued, skipping reset");
 
   - id: set_va_phase
     mode: restart
@@ -4395,7 +4285,6 @@ script:
               - lvgl.page.is_showing: idle_page
               - lambda: 'return id(clock_style_mode) == ${clock_style_analog};'
               - lambda: 'return id(analog_clock_canvas_widget) != nullptr;'
-              - lambda: 'return id(ui_phase) != ${ui_phase_game};'
           then:
             - lambda: |-
                 lv_obj_t *canvas = id(analog_clock_canvas_widget);
@@ -4498,7 +4387,6 @@ script:
               - lvgl.page.is_showing: idle_page
               - lambda: 'return id(clock_style_mode) == ${clock_style_retro};'
               - lambda: 'return id(analog_clock_canvas_widget) != nullptr;'
-              - lambda: 'return id(ui_phase) != ${ui_phase_game};'
           then:
             - lambda: |-
                 lv_obj_t *canvas = id(analog_clock_canvas_widget);
@@ -5055,7 +4943,6 @@ script:
               - lvgl.page.is_showing: idle_page
               - lambda: 'return id(clock_style_mode) == ${clock_style_mario};'
               - lambda: 'return !id(mario_anim_active);'
-              - lambda: 'return id(ui_phase) != ${ui_phase_game};'
               - lambda: |-
                   auto t = id(homeassistant_time).now();
                   return t.is_valid() && t.second == 0 && t.minute != id(mario_last_minute);
@@ -5686,6 +5573,9 @@ script:
               - lambda: 'return !id(timer_is_active);'
           then:
             - light.turn_off: Sled
+      - delay: !lambda |-
+          return (uint32_t) (id(standby_screen_timeout_seconds).state * 1000.0f / 3.0f);
+      - script.execute: led_ring_apply_state
 
   - id: now_playing_swipe_left
     then:
@@ -6287,9 +6177,9 @@ script:
 
           char text[16];
           if (left >= 3600) {
-            snprintf(text, sizeof(text), "%d:%02d\n%02d", left / 3600, (left / 60) % 60, left % 60);
+            snprintf(text, sizeof(text), "%d:%02d:%02d", left / 3600, (left / 60) % 60, left % 60);
           } else {
-            snprintf(text, sizeof(text), "%02d\n%02d", left / 60, left % 60);
+            snprintf(text, sizeof(text), "%d:%02d", left / 60, left % 60);
           }
           lv_label_set_text(id(idle_timer_countdown), text);
 
@@ -6472,14 +6362,6 @@ touchscreen:
       then:
         - script.execute: standby_screen_activity
         - lambda: |-
-            if (id(radar)->is_active()) {
-              id(radar)->cycle_range();
-              return;
-            }
-            if (id(flappy_game)->is_active()) {
-              id(flappy_game)->flap();
-              return;
-            }
             id(touch_active) = true;
             id(touch_start_x) = touch.x;
             id(touch_start_y) = touch.y;
@@ -6923,8 +6805,8 @@ lvgl:
                     - label:
                         id: weather_big_temp_unit
                         align: CENTER
-                        x: 57
-                        y: -9
+                        x: 68
+                        y: -13
                         text: "\u00B0C"
                         text_color: 0xFFFF00
                         text_font: font_temp_unit
@@ -6933,14 +6815,13 @@ lvgl:
                   id: weather_label
                   align: TOP_MID
                   x: 0
-                  y: 148
+                  y: 161
                   width: 190
                   height: 40
                   text: "Weather..."
                   text_color: 0x66CCFF
                   text_font: font_display
-                  long_mode: WRAP
-                  text_align: CENTER
+                  long_mode: SCROLL_CIRCULAR
 
         - label:
             id: clock_ampm_label
